@@ -13,7 +13,7 @@
   <meta name="theme-color" content="#0a0f1e" />
 
   <!-- PWA Manifest -->
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="/EAN-Search/manifest.json" />
 
   <!-- Apple Touch Icon (inline SVG as data URL) -->
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%230a0f1e'/%3E%3Crect x='80' y='140' width='30' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='126' y='140' width='16' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='158' y='140' width='24' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='198' y='140' width='10' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='222' y='140' width='30' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='268' y='140' width='16' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='300' y='140' width='24' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='340' y='140' width='10' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='366' y='140' width='30' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='402' y='140' width='14' height='232' rx='4' fill='%2300e5ff'/%3E%3C/svg%3E" />
@@ -1286,7 +1286,7 @@ function dismissBanner() {
 
 // ── PWA Service Worker ──
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  navigator.serviceWorker.register('/EAN-Search/sw.js', { scope: '/EAN-Search/' }).catch(() => {});
 }
 
 // ── Toast ──

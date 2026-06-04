@@ -1,9 +1,10 @@
-const CACHE_NAME = 'ean-scanner-v1';
+const CACHE_NAME = 'ean-scout-v1';
+const BASE = '/EAN-Search';
 const ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/sw.js'
+  BASE + '/',
+  BASE + '/index.html',
+  BASE + '/manifest.json',
+  BASE + '/sw.js'
 ];
 
 self.addEventListener('install', e => {
