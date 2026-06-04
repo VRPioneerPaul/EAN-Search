@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EAN Scout</title>
+
+  <!-- PWA iOS -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EANScout" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0a0f1e" />
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- Apple Touch Icon (inline SVG as data URL) -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='80' fill='%230a0f1e'/%3E%3Crect x='80' y='140' width='30' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='126' y='140' width='16' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='158' y='140' width='24' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='198' y='140' width='10' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='222' y='140' width='30' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='268' y='140' width='16' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='300' y='140' width='24' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='340' y='140' width='10' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='366' y='140' width='30' height='232' rx='4' fill='%2300e5ff'/%3E%3Crect x='402' y='140' width='14' height='232' rx='4' fill='%2300e5ff'/%3E%3C/svg%3E" />
+
+  <!-- ZXing Barcode scanner -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/zxing-js/0.21.3/index.min.js"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap');
+
+    :root {
+      --bg: #0a0f1e;
+      --bg2: #0f1628;
+      --bg3: #141d35;
+      --border: rgba(0,229,255,0.12);
+      --accent: #00e5ff;
+      --accent2: #7c3aed;
+      --accent3: #f59e0b;
+      --text: #e8edf8;
+      --text2: #8b96b5;
+      --success: #10b981;
+      --error: #ef4444;
+      --card: rgba(15,22,40,0.9);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      overscroll-behavior: none;
+    }
+
+    body {
+      font-family: 'DM Mono', monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: -webkit-fill-available;
+      overflow-x: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glow blobs */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -20vh;
+      left: -10vw;
+      width: 60vw;
+      height: 60vw;
+      background: radial-gradient(circle, rgba(124,58,237,0.08) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .glow-blob2 {
+      position: fixed;
+      bottom: -10vh;
+      right: -10vw;
+      width: 50vw;
+      height: 50vw;
+      background: radial-gradient(circle, rgba(0,229,255,0.07) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #app {
+      position: relative;
+      z-index: 1;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: calc(var(--safe-top) + 16px) 20px calc(var(--safe-bottom) + 20px);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 4px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 42px;
+      height: 42px;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+
+    .logo-text {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 22px;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .logo-sub {
+      font-size: 10px;
+      color: var(--text2);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-top: -2px;
+    }
+
+    .history-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text2);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .history-btn:active { transform: scale(0.93); }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg3);
+      border-radius: 14px;
+      padding: 4px;
+      border: 1px solid var(--border);
+    }
+
+    .tab {
+      padding: 10px;
+      border-radius: 10px;
+      text-align: center;
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: all 0.25s;
+      color: var(--text2);
+      user-select: none;
+    }
+
+    .tab.active {
+      background: linear-gradient(135deg, rgba(0,229,255,0.15), rgba(124,58,237,0.15));
+      color: var(--accent);
+      box-shadow: 0 0 20px rgba(0,229,255,0.08);
+    }
+
+    /* ── Scanner ── */
+    .scanner-section {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      aspect-ratio: 4/3;
+    }
+
+    #video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .scanner-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .scan-frame {
+      width: 220px;
+      height: 140px;
+      position: relative;
+    }
+
+    .scan-frame::before,
+    .scan-frame::after {
+      content: '';
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-color: var(--accent);
+      border-style: solid;
+    }
+
+    .scan-frame::before {
+      top: 0; left: 0;
+      border-width: 3px 0 0 3px;
+      border-radius: 4px 0 0 0;
+    }
+
+    .scan-frame::after {
+      bottom: 0; right: 0;
+      border-width: 0 3px 3px 0;
+      border-radius: 0 0 4px 0;
+    }
+
+    .scan-corner-tr,
+    .scan-corner-bl {
+      position: absolute;
+      width: 30px;
+      height: 30px;
+      border-color: var(--accent);
+      border-style: solid;
+    }
+
+    .scan-corner-tr {
+      top: 0; right: 0;
+      border-width: 3px 3px 0 0;
+      border-radius: 0 4px 0 0;
+    }
+
+    .scan-corner-bl {
+      bottom: 0; left: 0;
+      border-width: 0 0 3px 3px;
+      border-radius: 0 0 0 4px;
+    }
+
+    .scan-line {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      top: 0;
+      animation: scanMove 2s ease-in-out infinite;
+    }
+
+    @keyframes scanMove {
+      0%, 100% { top: 10px; opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      50% { top: calc(100% - 12px); }
+    }
+
+    .scanner-status {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 16px;
+      background: linear-gradient(transparent, rgba(10,15,30,0.95));
+      font-size: 12px;
+      color: var(--text2);
+      text-align: center;
+      letter-spacing: 0.5px;
+    }
+
+    .scanner-status.active {
+      color: var(--accent);
+    }
+
+    .scanner-status.found {
+      color: var(--success);
+    }
+
+    .scan-btn {
+      width: 100%;
+      padding: 15px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .scan-btn:active { transform: scale(0.97); opacity: 0.9; }
+
+    .scan-btn.stop {
+      background: linear-gradient(135deg, #ef4444, #b91c1c);
+    }
+
+    /* ── Search Input ── */
+    .search-wrap {
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-input-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    .search-input-wrap input {
+      width: 100%;
+      padding: 14px 16px 14px 44px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 15px;
+      letter-spacing: 1px;
+      outline: none;
+      transition: border-color 0.2s;
+      -webkit-appearance: none;
+    }
+
+    .search-input-wrap input:focus {
+      border-color: rgba(0,229,255,0.4);
+    }
+
+    .search-input-wrap input::placeholder {
+      color: var(--text2);
+      letter-spacing: 0;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text2);
+      font-size: 18px;
+      pointer-events: none;
+    }
+
+    .search-go {
+      padding: 14px 18px;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border: none;
+      border-radius: 14px;
+      color: #fff;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+
+    .search-go:active { transform: scale(0.95); }
+
+    /* ── Result Card ── */
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      backdrop-filter: blur(20px);
+      animation: slideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-hero {
+      padding: 20px 20px 16px;
+      background: linear-gradient(135deg, rgba(124,58,237,0.1), rgba(0,229,255,0.08));
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .country-flag {
+      font-size: 52px;
+      line-height: 1;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.4));
+    }
+
+    .result-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .result-country {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .result-region {
+      font-size: 12px;
+      color: var(--accent);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-top: 3px;
+    }
+
+    .result-ean-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(0,229,255,0.08);
+      border: 1px solid rgba(0,229,255,0.2);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 1px;
+      margin-top: 8px;
+    }
+
+    .result-body {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    .info-label {
+      font-size: 11px;
+      color: var(--text2);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .info-value {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      text-align: right;
+      max-width: 60%;
+    }
+
+    .info-value.mono {
+      font-family: 'DM Mono', monospace;
+      letter-spacing: 1px;
+    }
+
+    /* Product section from API */
+    .product-section {
+      padding: 0 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .product-label {
+      font-size: 10px;
+      color: var(--text2);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .product-name {
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.3;
+    }
+
+    .product-brand {
+      font-size: 12px;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+
+    .product-image {
+      width: 100%;
+      max-height: 180px;
+      object-fit: contain;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      padding: 10px;
+    }
+
+    .nutrition-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .nutri-cell {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .nutri-val {
+      font-family: 'Syne', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .nutri-key {
+      font-size: 9px;
+      color: var(--text2);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .api-source {
+      font-size: 10px;
+      color: var(--text2);
+      text-align: center;
+      padding: 8px;
+      opacity: 0.6;
+    }
+
+    /* Not found */
+    .not-found {
+      background: var(--card);
+      border: 1px solid rgba(239,68,68,0.2);
+      border-radius: 20px;
+      padding: 28px 20px;
+      text-align: center;
+      animation: slideUp 0.3s ease;
+    }
+
+    .not-found-icon { font-size: 42px; margin-bottom: 12px; }
+    .not-found-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--error);
+      margin-bottom: 6px;
+    }
+    .not-found-sub { font-size: 13px; color: var(--text2); line-height: 1.5; }
+
+    /* Loading */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 28px;
+      color: var(--text2);
+      font-size: 13px;
+    }
+
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 2px solid rgba(0,229,255,0.15);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* History panel */
+    .history-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      animation: slideUp 0.3s ease;
+    }
+
+    .history-header {
+      padding: 16px 20px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .history-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .history-clear {
+      font-size: 11px;
+      color: var(--error);
+      cursor: pointer;
+      letter-spacing: 0.5px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .history-item:last-child { border-bottom: none; }
+    .history-item:active { background: rgba(255,255,255,0.04); }
+
+    .history-flag { font-size: 24px; }
+
+    .history-info { flex: 1; min-width: 0; }
+
+    .history-ean {
+      font-size: 13px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      letter-spacing: 1px;
+    }
+
+    .history-country {
+      font-size: 11px;
+      color: var(--text2);
+      margin-top: 2px;
+    }
+
+    .history-time {
+      font-size: 10px;
+      color: var(--text2);
+      opacity: 0.6;
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text2);
+    }
+
+    .empty-icon { font-size: 48px; margin-bottom: 14px; opacity: 0.5; }
+    .empty-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+      opacity: 0.7;
+    }
+    .empty-sub { font-size: 13px; line-height: 1.6; }
+
+    /* iOS install banner */
+    .install-banner {
+      background: linear-gradient(135deg, rgba(124,58,237,0.15), rgba(0,229,255,0.1));
+      border: 1px solid rgba(0,229,255,0.2);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      animation: slideUp 0.3s ease;
+    }
+
+    .install-icon { font-size: 26px; flex-shrink: 0; margin-top: 2px; }
+
+    .install-text { flex: 1; }
+
+    .install-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .install-sub {
+      font-size: 11px;
+      color: var(--text2);
+      line-height: 1.5;
+    }
+
+    .install-close {
+      color: var(--text2);
+      font-size: 18px;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.6;
+      line-height: 1;
+    }
+
+    /* GS1 prefix info */
+    .prefix-info {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .prefix-chip {
+      background: rgba(0,229,255,0.07);
+      border: 1px solid rgba(0,229,255,0.15);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+
+    .section-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 20px;
+    }
+
+    .section-divider span {
+      font-size: 10px;
+      color: var(--text2);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .section-divider::before,
+    .section-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* Responsive scroll area */
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-bottom: 10px;
+    }
+
+    ::-webkit-scrollbar { display: none; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: calc(var(--safe-bottom) + 30px);
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 13px;
+      color: var(--text);
+      z-index: 1000;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<div class="glow-blob2"></div>
+
+<div id="app">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📦</div>
+      <div>
+        <div class="logo-text">EAN Scout</div>
+        <div class="logo-sub">Herkunft & Produkte</div>
+      </div>
+    </div>
+    <button class="history-btn" onclick="toggleHistory()" title="Verlauf">🕐</button>
+  </header>
+
+  <!-- iOS Install Banner -->
+  <div class="install-banner" id="installBanner" style="display:none">
+    <div class="install-icon">📲</div>
+    <div class="install-text">
+      <div class="install-title">Zum Home-Bildschirm hinzufügen</div>
+      <div class="install-sub">Tippe auf <strong>Teilen</strong> → <strong>„Zum Home-Bildschirm"</strong> um EAN Scout als App zu installieren.</div>
+    </div>
+    <div class="install-close" onclick="dismissBanner()">✕</div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" id="tab-scan" onclick="setTab('scan')">📷 Kamera Scan</div>
+    <div class="tab" id="tab-search" onclick="setTab('search')">🔍 Manuell</div>
+  </div>
+
+  <!-- Scan Panel -->
+  <div id="panel-scan">
+    <div class="scanner-section" id="scannerBox">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="scanner-overlay">
+        <div class="scan-frame">
+          <div class="scan-corner-tr"></div>
+          <div class="scan-corner-bl"></div>
+          <div class="scan-line"></div>
+        </div>
+      </div>
+      <div class="scanner-status" id="scanStatus">Kamera inaktiv</div>
+    </div>
+    <button class="scan-btn" id="scanBtn" onclick="toggleCamera()">
+      <span>📷</span> Scan starten
+    </button>
+  </div>
+
+  <!-- Search Panel -->
+  <div id="panel-search" style="display:none">
+    <div class="search-wrap">
+      <div class="search-input-wrap">
+        <span class="search-icon">🔢</span>
+        <input
+          type="number"
+          id="eanInput"
+          placeholder="EAN/GTIN eingeben…"
+          inputmode="numeric"
+          maxlength="14"
+          onkeydown="if(event.key==='Enter')doSearch()"
+        />
+      </div>
+      <button class="search-go" onclick="doSearch()">Suchen</button>
+    </div>
+  </div>
+
+  <!-- Content area -->
+  <div class="scroll-area" id="content">
+    <div class="empty-state">
+      <div class="empty-icon">🌍</div>
+      <div class="empty-title">Barcode scannen oder eingeben</div>
+      <div class="empty-sub">EAN-8, EAN-13, GTIN-14 werden unterstützt.<br>Das Präfix verrät das Herkunftsland.</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── GS1 Prefix Database (vollständig) ──
+const GS1 = {
+  "000":"USA","001":"USA","002":"USA","003":"USA","004":"USA","005":"USA","006":"USA","007":"USA","008":"USA","009":"USA",
+  "010":"USA","011":"USA","012":"USA","013":"USA","014":"USA","015":"USA","016":"USA","017":"USA","018":"USA","019":"USA",
+  "020":"USA (lokal)","021":"USA (lokal)","022":"USA (lokal)","023":"USA (lokal)","024":"USA (lokal)","025":"USA (lokal)","026":"USA (lokal)","027":"USA (lokal)","028":"USA (lokal)","029":"USA (lokal)",
+  "030":"USA","031":"USA","032":"USA","033":"USA","034":"USA","035":"USA","036":"USA","037":"USA",
+  "040":"USA (lokal)","041":"USA (lokal)","042":"USA (lokal)","043":"USA (lokal)","044":"USA (lokal)","045":"Japan","046":"USA (lokal)","047":"USA (lokal)","048":"USA (lokal)","049":"Japan",
+  "050":"USA","051":"USA","052":"USA","053":"USA","054":"USA","055":"USA","056":"USA","057":"USA","058":"USA","059":"USA",
+  "060":"USA","061":"USA","062":"USA","063":"USA","064":"USA","065":"USA","066":"USA","067":"USA","068":"USA","069":"USA",
+  "070":"USA","071":"USA","072":"USA","073":"USA","074":"USA","075":"USA","076":"USA","077":"USA","078":"USA","079":"USA",
+  "080":"USA","081":"USA","082":"USA","083":"USA","084":"USA","085":"USA","086":"USA","087":"USA","088":"USA","089":"USA",
+  "090":"USA","091":"USA","092":"USA","093":"USA","094":"USA","095":"USA","096":"USA","097":"USA","098":"USA","099":"USA",
+  "100":"USA","101":"USA","102":"USA","103":"USA","104":"USA","105":"USA","106":"USA","107":"USA","108":"USA","109":"USA",
+  "110":"USA","111":"USA","112":"USA","113":"USA","114":"USA","115":"USA","116":"USA","117":"USA","118":"USA","119":"USA",
+  "120":"USA","121":"USA","122":"USA","123":"USA","124":"USA","125":"USA","126":"USA","127":"USA","128":"USA","129":"USA",
+  "130":"USA","131":"USA","132":"USA","133":"USA","134":"USA","135":"USA","136":"USA","137":"USA","138":"USA","139":"USA",
+  "300":"Frankreich","301":"Frankreich","302":"Frankreich","303":"Frankreich","304":"Frankreich","305":"Frankreich","306":"Frankreich","307":"Frankreich","308":"Frankreich","309":"Frankreich",
+  "310":"Frankreich","311":"Frankreich","312":"Frankreich","313":"Frankreich","314":"Frankreich","315":"Frankreich","316":"Frankreich","317":"Frankreich","318":"Frankreich","319":"Frankreich",
+  "320":"Frankreich","321":"Frankreich","322":"Frankreich","323":"Frankreich","324":"Frankreich","325":"Frankreich","326":"Frankreich","327":"Frankreich","328":"Frankreich","329":"Frankreich",
+  "330":"Frankreich","331":"Frankreich","332":"Frankreich","333":"Frankreich","334":"Frankreich","335":"Frankreich","336":"Frankreich","337":"Frankreich","338":"Frankreich","339":"Frankreich",
+  "340":"Frankreich","341":"Frankreich","342":"Frankreich","343":"Frankreich","344":"Frankreich","345":"Frankreich","346":"Frankreich","347":"Frankreich","348":"Frankreich","349":"Frankreich",
+  "350":"Frankreich","351":"Frankreich","352":"Frankreich","353":"Frankreich","354":"Frankreich","355":"Frankreich","356":"Frankreich","357":"Frankreich","358":"Frankreich","359":"Frankreich",
+  "360":"Frankreich","361":"Frankreich","362":"Frankreich","363":"Frankreich","364":"Frankreich","365":"Frankreich","366":"Frankreich","367":"Frankreich","368":"Frankreich","369":"Frankreich",
+  "370":"Frankreich","371":"Frankreich","372":"Frankreich","373":"Frankreich","374":"Frankreich","375":"Frankreich","376":"Frankreich","377":"Frankreich","378":"Frankreich","379":"Frankreich",
+  "380":"Bulgarien","383":"Slowenien","385":"Kroatien","387":"Bosnien-Herzegowina","389":"Montenegro",
+  "400":"Deutschland","401":"Deutschland","402":"Deutschland","403":"Deutschland","404":"Deutschland","405":"Deutschland","406":"Deutschland","407":"Deutschland","408":"Deutschland","409":"Deutschland",
+  "410":"Deutschland","411":"Deutschland","412":"Deutschland","413":"Deutschland","414":"Deutschland","415":"Deutschland","416":"Deutschland","417":"Deutschland","418":"Deutschland","419":"Deutschland",
+  "420":"Deutschland","421":"Deutschland","422":"Deutschland","423":"Deutschland","424":"Deutschland","425":"Deutschland","426":"Deutschland","427":"Deutschland","428":"Deutschland","429":"Deutschland",
+  "430":"Deutschland","431":"Deutschland","432":"Deutschland","433":"Deutschland","434":"Deutschland","435":"Deutschland","436":"Deutschland","437":"Deutschland","438":"Deutschland","439":"Deutschland",
+  "440":"Deutschland",
+  "450":"Japan","451":"Japan","452":"Japan","453":"Japan","454":"Japan","455":"Japan","456":"Japan","457":"Japan","458":"Japan","459":"Japan",
+  "460":"Russland","461":"Russland","462":"Russland","463":"Russland","464":"Russland","465":"Russland","466":"Russland","467":"Russland","468":"Russland","469":"Russland",
+  "470":"Kirgisistan","471":"Taiwan","474":"Estland","475":"Lettland","476":"Aserbaidschan","477":"Litauen","478":"Usbekistan","479":"Sri Lanka","480":"Philippinen","481":"Weißrussland","482":"Ukraine","483":"Turkmenistan","484":"Moldawien","485":"Armenien","486":"Georgien","487":"Kasachstan","488":"Tadschikistan","489":"Hongkong",
+  "490":"Japan","491":"Japan","492":"Japan","493":"Japan","494":"Japan","495":"Japan","496":"Japan","497":"Japan","498":"Japan","499":"Japan",
+  "500":"Großbritannien","501":"Großbritannien","502":"Großbritannien","503":"Großbritannien","504":"Großbritannien","505":"Großbritannien","506":"Großbritannien","507":"Großbritannien","508":"Großbritannien","509":"Großbritannien",
+  "510":"Großbritannien","511":"Großbritannien","512":"Großbritannien","513":"Großbritannien","514":"Großbritannien","515":"Großbritannien","516":"Großbritannien","517":"Großbritannien","518":"Großbritannien","519":"Großbritannien",
+  "520":"Griechenland","521":"Griechenland",
+  "528":"Libanon","529":"Zypern","530":"Albanien","531":"Nordmazedonien","535":"Malta","539":"Irland",
+  "540":"Belgien / Luxemburg","541":"Belgien / Luxemburg","542":"Belgien / Luxemburg","543":"Belgien / Luxemburg","544":"Belgien / Luxemburg","545":"Belgien / Luxemburg","546":"Belgien / Luxemburg","547":"Belgien / Luxemburg","548":"Belgien / Luxemburg","549":"Belgien / Luxemburg",
+  "560":"Portugal","569":"Island","570":"Dänemark","571":"Dänemark","572":"Dänemark","573":"Dänemark","574":"Dänemark","575":"Dänemark","576":"Dänemark","577":"Dänemark","578":"Norwegen","579":"Norwegen",
+  "590":"Polen","594":"Rumänien","599":"Ungarn",
+  "600":"Südafrika","601":"Südafrika","603":"Ghana","604":"Senegal","608":"Bahrain","609":"Mauritius","611":"Marokko","613":"Algerien","615":"Nigeria","616":"Kenia","617":"Kamerun","618":"Elfenbeinküste","619":"Tunesien","621":"Syrien","622":"Ägypten","624":"Libyen","625":"Jordanien","626":"Iran","627":"Kuwait","628":"Saudi-Arabien","629":"Vereinigte Arabische Emirate",
+  "640":"Finnland","641":"Finnland","642":"Finnland","643":"Finnland","644":"Finnland","645":"Finnland","646":"Finnland","647":"Finnland","648":"Finnland","649":"Finnland",
+  "690":"China","691":"China","692":"China","693":"China","694":"China","695":"China","696":"China","697":"China","698":"China","699":"China",
+  "700":"Norwegen","701":"Norwegen","702":"Norwegen","703":"Norwegen","704":"Norwegen","705":"Norwegen","706":"Norwegen","707":"Norwegen","708":"Norwegen","709":"Norwegen",
+  "730":"Schweden","731":"Schweden","732":"Schweden","733":"Schweden","734":"Schweden","735":"Schweden","736":"Schweden","737":"Schweden","738":"Schweden","739":"Schweden",
+  "740":"Guatemala","741":"El Salvador","742":"Honduras","743":"Nicaragua","744":"Costa Rica","745":"Panama","746":"Dominikanische Republik",
+  "750":"Mexiko","754":"Kanada","755":"Kanada",
+  "759":"Venezuela","760":"Schweiz","761":"Schweiz","762":"Schweiz","763":"Schweiz","764":"Schweiz","765":"Schweiz","766":"Schweiz","767":"Schweiz","768":"Schweiz","769":"Schweiz",
+  "770":"Kolumbien","771":"Kolumbien","773":"Uruguay","775":"Peru","777":"Bolivien","778":"Argentinien","779":"Argentinien","780":"Chile","784":"Paraguay","786":"Ecuador","789":"Brasilien","790":"Brasilien",
+  "800":"Italien","801":"Italien","802":"Italien","803":"Italien","804":"Italien","805":"Italien","806":"Italien","807":"Italien","808":"Italien","809":"Italien",
+  "810":"Italien","811":"Italien","812":"Italien","813":"Italien","814":"Italien","815":"Italien","816":"Italien","817":"Italien","818":"Italien","819":"Italien",
+  "820":"Italien","821":"Italien","822":"Italien","823":"Italien","824":"Italien","825":"Italien","826":"Italien","827":"Italien","828":"Italien","829":"Italien",
+  "830":"Italien","831":"Italien","832":"Italien","833":"Italien","834":"Italien","835":"Italien","836":"Italien","837":"Italien","838":"Italien","839":"Italien",
+  "840":"Spanien","841":"Spanien","842":"Spanien","843":"Spanien","844":"Spanien","845":"Spanien","846":"Spanien","847":"Spanien","848":"Spanien","849":"Spanien",
+  "850":"Kuba","858":"Slowakei","859":"Tschechien","860":"Serbien","865":"Mongolei","867":"Nordkorea","868":"Türkei","869":"Türkei",
+  "870":"Niederlande","871":"Niederlande","872":"Niederlande","873":"Niederlande","874":"Niederlande","875":"Niederlande","876":"Niederlande","877":"Niederlande","878":"Niederlande","879":"Niederlande",
+  "880":"Südkorea","884":"Kambodscha","885":"Thailand","888":"Singapur","890":"Indien","893":"Vietnam","896":"Pakistan","899":"Indonesien",
+  "900":"Österreich","901":"Österreich","902":"Österreich","903":"Österreich","904":"Österreich","905":"Österreich","906":"Österreich","907":"Österreich","908":"Österreich","909":"Österreich",
+  "910":"Österreich","911":"Österreich","912":"Österreich","913":"Österreich","914":"Österreich","915":"Österreich","916":"Österreich","917":"Österreich","918":"Österreich","919":"Österreich",
+  "930":"Australien","931":"Australien","932":"Australien","933":"Australien","934":"Australien","935":"Australien","936":"Australien","937":"Australien","938":"Australien","939":"Australien",
+  "940":"Neuseeland","941":"Neuseeland","942":"Neuseeland","943":"Neuseeland","944":"Neuseeland","945":"Neuseeland","946":"Neuseeland","947":"Neuseeland","948":"Neuseeland","949":"Neuseeland",
+  "950":"GS1 Global","951":"EPCglobal","955":"Malaysia","958":"Macau",
+  "977":"ISSN","978":"ISBN","979":"ISMN/ISBN","980":"Rückerstattung","981":"Wechsel","982":"Wechsel","983":"Wechsel","984":"Wechsel","990":"Gutscheine","991":"Gutscheine","992":"Gutscheine","993":"Gutscheine","994":"Gutscheine","995":"Gutscheine","996":"Gutscheine","997":"Gutscheine","998":"Gutscheine","999":"Gutscheine"
+};
+
+const FLAGS = {
+  "USA":"🇺🇸","Japan":"🇯🇵","Deutschland":"🇩🇪","Frankreich":"🇫🇷","Großbritannien":"🇬🇧",
+  "China":"🇨🇳","Russland":"🇷🇺","Italien":"🇮🇹","Spanien":"🇪🇸","Niederlande":"🇳🇱",
+  "Österreich":"🇦🇹","Schweiz":"🇨🇭","Belgien / Luxemburg":"🇧🇪","Polen":"🇵🇱","Tschechien":"🇨🇿",
+  "Schweden":"🇸🇪","Norwegen":"🇳🇴","Dänemark":"🇩🇰","Finnland":"🇫🇮","Australien":"🇦🇺",
+  "Neuseeland":"🇳🇿","Kanada":"🇨🇦","Mexiko":"🇲🇽","Brasilien":"🇧🇷","Argentinien":"🇦🇷",
+  "Kolumbien":"🇨🇴","Chile":"🇨🇱","Südkorea":"🇰🇷","Taiwan":"🇹🇼","Hongkong":"🇭🇰",
+  "Indien":"🇮🇳","Singapur":"🇸🇬","Thailand":"🇹🇭","Malaysia":"🇲🇾","Vietnam":"🇻🇳",
+  "Indonesien":"🇮🇩","Saudi-Arabien":"🇸🇦","Türkei":"🇹🇷","Ägypten":"🇪🇬","Südafrika":"🇿🇦",
+  "Ungarn":"🇭🇺","Rumänien":"🇷🇴","Bulgarien":"🇧🇬","Kroatien":"🇭🇷","Serbien":"🇷🇸",
+  "Slowenien":"🇸🇮","Slowakei":"🇸🇰","Griechenland":"🇬🇷","Portugal":"🇵🇹","Irland":"🇮🇪",
+  "Estland":"🇪🇪","Lettland":"🇱🇻","Litauen":"🇱🇹","Ukraine":"🇺🇦","Israel":"🇮🇱",
+  "Iran":"🇮🇷","Pakistan":"🇵🇰","Philippinen":"🇵🇭","Sri Lanka":"🇱🇰","Kambodscha":"🇰🇭",
+  "UAE / Vereinigte Arabische Emirate":"🇦🇪","Vereinigte Arabische Emirate":"🇦🇪","Kuwait":"🇰🇼",
+  "Bahrain":"🇧🇭","Jordanien":"🇯🇴","Libanon":"🇱🇧","Syrien":"🇸🇾","Kenia":"🇰🇪",
+  "Nigeria":"🇳🇬","Ghana":"🇬🇭","Marokko":"🇲🇦","Tunesien":"🇹🇳","Algerien":"🇩🇿",
+  "Weißrussland":"🇧🇾","Kasachstan":"🇰🇿","Usbekistan":"🇺🇿","Georgien":"🇬🇪","Armenien":"🇦🇲",
+  "Aserbaidschan":"🇦🇿","Moldawien":"🇲🇩","Kirgisistan":"🇰🇬","Tadschikistan":"🇹🇯","Mongolei":"🇲🇳",
+  "ISBN":"📚","ISSN":"📰","Gutscheine":"🎟️","GS1 Global":"🌐",
+  "USA (lokal)":"🇺🇸","Bosnien-Herzegowina":"🇧🇦","Nordmazedonien":"🇲🇰","Montenegro":"🇲🇪",
+  "Malta":"🇲🇹","Island":"🇮🇸","Zypern":"🇨🇾","Albanien":"🇦🇱","Costa Rica":"🇨🇷",
+  "Panama":"🇵🇦","Guatemala":"🇬🇹","El Salvador":"🇸🇻","Honduras":"🇭🇳","Nicaragua":"🇳🇮",
+  "Cuba":"🇨🇺","Kuba":"🇨🇺","Ecuador":"🇪🇨","Peru":"🇵🇪","Bolivien":"🇧🇴","Uruguay":"🇺🇾",
+  "Paraguay":"🇵🇾","Venezuela":"🇻🇪","Dominikanische Republik":"🇩🇴","Macau":"🇲🇴",
+  "Nordkorea":"🇰🇵","Rückerstattung":"💰","Wechsel":"💱","EPCglobal":"🌐","ISMN/ISBN":"📚"
+};
+
+const REGIONS = {
+  "USA":"Nordamerika","Japan":"Asien-Pazifik","Deutschland":"Europa","Frankreich":"Europa",
+  "Großbritannien":"Europa","China":"Asien-Pazifik","Russland":"Europa / Asien","Italien":"Europa",
+  "Spanien":"Europa","Niederlande":"Europa","Österreich":"Europa","Schweiz":"Europa",
+  "Australien":"Ozeanien","Neuseeland":"Ozeanien","Kanada":"Nordamerika","Mexiko":"Nordamerika",
+  "Brasilien":"Südamerika","Indien":"Asien","Saudi-Arabien":"Naher Osten","Türkei":"Europa / Asien",
+  "Südkorea":"Asien-Pazifik","Singapur":"Asien-Pazifik","Thailand":"Südostasien",
+};
+
+function lookupEAN(ean) {
+  ean = ean.replace(/\D/g, '');
+  if (!ean) return null;
+
+  // GS1 prefix check – 3 digits (EAN-13), 2 digits (EAN-8)
+  const prefixes = [ean.substring(0,3), ean.substring(0,2)];
+  for (const p of prefixes) {
+    if (GS1[p]) {
+      const country = GS1[p];
+      return {
+        ean,
+        prefix: p,
+        country,
+        flag: FLAGS[country] || '🏳️',
+        region: REGIONS[country] || '',
+        type: detectType(ean)
+      };
+    }
+  }
+  return null;
+}
+
+function detectType(ean) {
+  const l = ean.length;
+  if (l === 8) return 'EAN-8';
+  if (l === 12) return 'UPC-A';
+  if (l === 13) return 'EAN-13';
+  if (l === 14) return 'GTIN-14';
+  return `EAN (${l}-stellig)`;
+}
+
+// ── State ──
+let history = JSON.parse(localStorage.getItem('ean_history') || '[]');
+let codeReader = null;
+let scanning = false;
+let currentTab = 'scan';
+let showingHistory = false;
+
+// ── Tab Management ──
+function setTab(tab) {
+  currentTab = tab;
+  document.getElementById('tab-scan').classList.toggle('active', tab === 'scan');
+  document.getElementById('tab-search').classList.toggle('active', tab === 'search');
+  document.getElementById('panel-scan').style.display = tab === 'scan' ? '' : 'none';
+  document.getElementById('panel-search').style.display = tab === 'search' ? '' : 'none';
+  if (tab === 'search' && scanning) stopCamera();
+}
+
+// ── Camera / ZXing ──
+async function toggleCamera() {
+  if (scanning) { stopCamera(); return; }
+  await startCamera();
+}
+
+async function startCamera() {
+  try {
+    const ZXing = window.ZXing;
+    if (!ZXing) { showToast('ZXing nicht geladen'); return; }
+
+    codeReader = new ZXing.BrowserMultiFormatReader();
+    const devices = await ZXing.BrowserMultiFormatReader.listVideoInputDevices();
+    if (!devices.length) { showToast('Keine Kamera gefunden'); return; }
+
+    // prefer back camera
+    const cam = devices.find(d => /back|rear|environment/i.test(d.label)) || devices[devices.length - 1];
+
+    scanning = true;
+    document.getElementById('scanBtn').innerHTML = '<span>⏹</span> Scan stoppen';
+    document.getElementById('scanBtn').classList.add('stop');
+    document.getElementById('scanStatus').textContent = 'Barcode in den Rahmen halten…';
+    document.getElementById('scanStatus').className = 'scanner-status active';
+
+    await codeReader.decodeFromVideoDevice(cam.deviceId, 'video', (result, err) => {
+      if (result) {
+        const code = result.getText();
+        stopCamera();
+        handleCode(code);
+      }
+    });
+  } catch (e) {
+    stopCamera();
+    showToast('Kamerazugriff verweigert');
+    console.error(e);
+  }
+}
+
+function stopCamera() {
+  if (codeReader) { try { codeReader.reset(); } catch(e){} codeReader = null; }
+  const vid = document.getElementById('video');
+  if (vid.srcObject) {
+    vid.srcObject.getTracks().forEach(t => t.stop());
+    vid.srcObject = null;
+  }
+  scanning = false;
+  document.getElementById('scanBtn').innerHTML = '<span>📷</span> Scan starten';
+  document.getElementById('scanBtn').classList.remove('stop');
+  document.getElementById('scanStatus').textContent = 'Kamera inaktiv';
+  document.getElementById('scanStatus').className = 'scanner-status';
+}
+
+// ── Manual Search ──
+function doSearch() {
+  const val = document.getElementById('eanInput').value.trim();
+  if (!val) return;
+  handleCode(val);
+}
+
+// ── Core handler ──
+async function handleCode(code) {
+  showingHistory = false;
+  const info = lookupEAN(code);
+  if (!info) {
+    renderNotFound(code);
+    return;
+  }
+  renderLoading();
+  saveHistory(info);
+  const product = await fetchProduct(code);
+  renderResult(info, product);
+}
+
+// ── Open Food Facts API ──
+async function fetchProduct(ean) {
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${ean}.json`);
+    const data = await res.json();
+    if (data.status === 1) return data.product;
+  } catch (e) {}
+  return null;
+}
+
+// ── Render ──
+function renderLoading() {
+  document.getElementById('content').innerHTML = `
+    <div class="loading"><div class="spinner"></div>Produkt wird gesucht…</div>`;
+}
+
+function renderNotFound(code) {
+  document.getElementById('content').innerHTML = `
+    <div class="not-found">
+      <div class="not-found-icon">🔍</div>
+      <div class="not-found-title">Kein Ergebnis</div>
+      <div class="not-found-sub">EAN <code>${escHtml(code)}</code> konnte keinem GS1-Land zugeordnet werden.<br>Prüfe die Eingabe oder versuche eine andere Nummer.</div>
+    </div>`;
+}
+
+function renderResult(info, product) {
+  let productHTML = '';
+
+  if (product) {
+    const name = product.product_name_de || product.product_name || product.product_name_en || '';
+    const brand = product.brands || '';
+    const img = product.image_front_small_url || product.image_small_url || '';
+    const kcal = product.nutriments?.['energy-kcal_100g'] || '';
+    const fat = product.nutriments?.fat_100g !== undefined ? product.nutriments.fat_100g + 'g' : '';
+    const carbs = product.nutriments?.carbohydrates_100g !== undefined ? product.nutriments.carbohydrates_100g + 'g' : '';
+    const protein = product.nutriments?.proteins_100g !== undefined ? product.nutriments.proteins_100g + 'g' : '';
+
+    if (name || brand || img) {
+      productHTML = `<div class="section-divider"><span>Produktinfos</span></div><div class="product-section">`;
+      if (img) productHTML += `<img class="product-image" src="${escHtml(img)}" alt="Produktbild" loading="lazy" />`;
+      if (name) productHTML += `<div class="product-label">Produktname</div><div class="product-name">${escHtml(name)}</div>`;
+      if (brand) productHTML += `<div class="product-brand">von ${escHtml(brand)}</div>`;
+      if (kcal || fat || carbs || protein) {
+        productHTML += `<div class="product-label" style="margin-top:8px">Nährwerte je 100g</div>
+        <div class="nutrition-grid">
+          ${kcal ? `<div class="nutri-cell"><div class="nutri-val">${kcal}</div><div class="nutri-key">kcal</div></div>` : ''}
+          ${fat ? `<div class="nutri-cell"><div class="nutri-val">${fat}</div><div class="nutri-key">Fett</div></div>` : ''}
+          ${carbs ? `<div class="nutri-cell"><div class="nutri-val">${carbs}</div><div class="nutri-key">Kohlen.</div></div>` : ''}
+          ${protein ? `<div class="nutri-cell"><div class="nutri-val">${protein}</div><div class="nutri-key">Eiweiß</div></div>` : ''}
+        </div>`;
+      }
+      productHTML += `<div class="api-source">Daten: Open Food Facts (openfoodfacts.org)</div></div>`;
+    }
+  }
+
+  document.getElementById('content').innerHTML = `
+    <div class="result-card">
+      <div class="result-hero">
+        <div class="country-flag">${info.flag}</div>
+        <div class="result-main">
+          <div class="result-country">${escHtml(info.country)}</div>
+          ${info.region ? `<div class="result-region">${escHtml(info.region)}</div>` : ''}
+          <div class="result-ean-badge">
+            <span>📊</span> ${escHtml(info.type)}
+          </div>
+        </div>
+      </div>
+      <div class="result-body">
+        <div class="info-row">
+          <span class="info-label">EAN / Barcode</span>
+          <span class="info-value mono">${escHtml(info.ean)}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">GS1-Präfix</span>
+          <span class="info-value mono">${escHtml(info.prefix)}</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Herkunft</span>
+          <span class="info-value">${escHtml(info.country)}</span>
+        </div>
+        ${info.region ? `<div class="info-row">
+          <span class="info-label">Region</span>
+          <span class="info-value">${escHtml(info.region)}</span>
+        </div>` : ''}
+        <div class="info-row">
+          <span class="info-label">Format</span>
+          <span class="info-value">${escHtml(info.type)}</span>
+        </div>
+      </div>
+      ${productHTML}
+    </div>`;
+}
+
+// ── History ──
+function saveHistory(info) {
+  history.unshift({ ean: info.ean, country: info.country, flag: info.flag, time: Date.now() });
+  if (history.length > 50) history = history.slice(0, 50);
+  localStorage.setItem('ean_history', JSON.stringify(history));
+}
+
+function toggleHistory() {
+  showingHistory = !showingHistory;
+  if (showingHistory) renderHistory();
+  else resetContent();
+}
+
+function resetContent() {
+  document.getElementById('content').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon">🌍</div>
+      <div class="empty-title">Barcode scannen oder eingeben</div>
+      <div class="empty-sub">EAN-8, EAN-13, GTIN-14 werden unterstützt.<br>Das Präfix verrät das Herkunftsland.</div>
+    </div>`;
+}
+
+function renderHistory() {
+  if (!history.length) {
+    document.getElementById('content').innerHTML = `
+      <div class="history-panel">
+        <div class="history-header"><span class="history-title">🕐 Verlauf</span></div>
+        <div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">Noch kein Verlauf</div><div class="empty-sub">Gesuchte Barcodes erscheinen hier.</div></div>
+      </div>`;
+    return;
+  }
+  const items = history.map(h => {
+    const d = new Date(h.time);
+    const time = d.toLocaleString('de-DE', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+    return `<div class="history-item" onclick="handleCode('${escHtml(h.ean)}')">
+      <div class="history-flag">${h.flag}</div>
+      <div class="history-info">
+        <div class="history-ean">${escHtml(h.ean)}</div>
+        <div class="history-country">${escHtml(h.country)}</div>
+      </div>
+      <div class="history-time">${time}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('content').innerHTML = `
+    <div class="history-panel">
+      <div class="history-header">
+        <span class="history-title">🕐 Verlauf (${history.length})</span>
+        <span class="history-clear" onclick="clearHistory()">Löschen</span>
+      </div>
+      ${items}
+    </div>`;
+}
+
+function clearHistory() {
+  history = [];
+  localStorage.removeItem('ean_history');
+  renderHistory();
+}
+
+// ── iOS Install Banner ──
+function checkInstallBanner() {
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true;
+  const dismissed = localStorage.getItem('install_dismissed');
+  if (isIOS && !isStandalone && !dismissed) {
+    document.getElementById('installBanner').style.display = 'flex';
+  }
+}
+
+function dismissBanner() {
+  document.getElementById('installBanner').style.display = 'none';
+  localStorage.setItem('install_dismissed', '1');
+}
+
+// ── PWA Service Worker ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── Utils ──
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──
+checkInstallBanner();
+</script>
+</body>
+</html>
